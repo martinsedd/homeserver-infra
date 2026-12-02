@@ -83,6 +83,9 @@ in
       registry_external_url = "https://${registryDomain}";
       gitlab_rails = {
         time_zone = "UTC";
+        # There is no `git` user on this host; the module runs everything as gitlab,
+        # so clone URLs must name that user or every SSH remote fails to authenticate.
+        gitlab_shell_ssh_user = "gitlab";
       };
     };
 

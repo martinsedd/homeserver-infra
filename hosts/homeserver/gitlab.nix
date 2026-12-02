@@ -37,8 +37,10 @@ in
     enable = true;
     host = gitlabDomain;
     port = 8080;
-    # Cloudflare terminates TLS; the origin speaks plain HTTP on loopback.
-    https = false;
+    # TLS terminates at Cloudflare; the origin speaks HTTP on 8080. This flag only
+    # affects generated URLs, and it must be true or the registry token-auth realm is
+    # advertised as http:// and clients cannot reach it through the tunnel.
+    https = true;
 
     initialRootEmail = "ed@thegalilai.com";
     initialRootPasswordFile = config.sops.secrets."gitlab/root-password".path;
@@ -68,8 +70,6 @@ in
       externalAddress = registryDomain;
       externalPort = 443;
       port = 5050;
-      # Loopback-only by default, which the tunnel cannot reach from k3s.
-      host = "0.0.0.0";
       defaultForProjects = true;
       certFile = "${authDir}/auth.crt";
       keyFile = "${authDir}/auth.key";
@@ -81,10 +81,6 @@ in
     extraConfig = {
       external_url = "https://${gitlabDomain}";
       registry_external_url = "https://${registryDomain}";
-      nginx = {
-        listen_https = false;
-        listen_port = 8080;
-      };
       gitlab_rails = {
         time_zone = "UTC";
       };
@@ -94,6 +90,10 @@ in
       shared_buffers = "512MB";
     };
   };
+
+  # The registry binds this address (services.gitlab.registry.host is not the listener);
+  # 127.0.0.1 would be unreachable from cloudflared in k3s.
+  services.dockerRegistry.listenAddress = "0.0.0.0";
 
   # The module front-ends nothing itself: workhorse listens on a unix socket and expects
   # an external web server. nginx terminates TCP 8080, which the Cloudflare tunnel targets.
@@ -115,7 +115,15 @@ in
         client_max_body_size 0;
         proxy_read_timeout 3600;
       '';
-      locations."/".proxyPass = "http://unix:/run/gitlab/gitlab-workhorse.socket:";
+      locations."/" = {
+        proxyPass = "http://unix:/run/gitlab/gitlab-workhorse.socket:";
+        # Our nginx speaks plain HTTP to the origin, but clients arrive over HTTPS via
+        # the tunnel. Without this override GitLab sees http and redirects in a loop.
+        extraConfig = ''
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_set_header X-Forwarded-Ssl on;
+        '';
+      };
     };
   };
 

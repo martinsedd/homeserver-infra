@@ -13,6 +13,12 @@ data:
     tunnel: 4e5d2081-08ee-442f-9fa8-694f7c36d84f
     credentials-file: /etc/cloudflared/creds/credentials.json
     ingress:
+      # GitLab and its registry run on the host, not in k3s, so they are routed to the
+      # LAN address and must appear before the *.thegalilai.com wildcard.
+      - hostname: gitlab.thegalilai.com
+        service: http://192.168.2.101:8080
+      - hostname: registry.thegalilai.com
+        service: http://192.168.2.101:5050
       - hostname: git-ssh.lampilabs.com
         service: ssh://forgejo-ssh.forgejo.svc.cluster.local:2222
       - hostname: "*.lampilabs.com"

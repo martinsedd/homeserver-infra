@@ -9,6 +9,7 @@
     ./backup.nix
     ./ollama.nix
     ./vm.nix
+    ./gitlab.nix
   ];
 
   nixpkgs.config.allowUnfree = true;

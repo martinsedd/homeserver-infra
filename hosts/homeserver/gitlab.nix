@@ -1,0 +1,116 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  gitlabDomain = "gitlab.thegalilai.com";
+  registryDomain = "registry.thegalilai.com";
+  authDir = "${config.services.gitlab.statePath}/registry-auth";
+in
+{
+  # Sealed with sops (defaultSopsFile in default.nix). Values still need to be added to
+  # secrets/homeserver.yaml before the first activation.
+  sops.secrets =
+    lib.genAttrs
+      [
+        "gitlab/db-password"
+        "gitlab/root-password"
+        "gitlab/secret"
+        "gitlab/otlp"
+        "gitlab/db"
+        "gitlab/jws"
+        "gitlab/active-record-primary-key"
+        "gitlab/active-record-deterministic-key"
+        "gitlab/active-record-salt"
+      ]
+      (_: {
+        owner = "git";
+        group = "git";
+        mode = "0400";
+      });
+
+  services.gitlab = {
+    enable = true;
+    host = gitlabDomain;
+    port = 8080;
+    # Cloudflare terminates TLS; the origin speaks plain HTTP on loopback.
+    https = false;
+
+    initialRootEmail = "ed@thegalilai.com";
+    initialRootPasswordFile = config.sops.secrets."gitlab/root-password".path;
+    databasePasswordFile = config.sops.secrets."gitlab/db-password".path;
+
+    secrets = {
+      secretFile = config.sops.secrets."gitlab/secret".path;
+      otpFile = config.sops.secrets."gitlab/otp".path;
+      dbFile = config.sops.secrets."gitlab/db".path;
+      jwsFile = config.sops.secrets."gitlab/jws".path;
+      activeRecordPrimaryKeyFile = config.sops.secrets."gitlab/active-record-primary-key".path;
+      activeRecordDeterministicKeyFile =
+        config.sops.secrets."gitlab/active-record-deterministic-key".path;
+      activeRecordSaltFile = config.sops.secrets."gitlab/active-record-salt".path;
+    };
+
+    # Sized for a 24 GB host that also runs LGTM, k3s and Ollama
+    puma = {
+      workers = 2;
+      threadsMin = 4;
+      threadsMax = 8;
+    };
+    sidekiq.concurrency = 5;
+
+    registry = {
+      enable = true;
+      externalAddress = registryDomain;
+      externalPort = 443;
+      port = 5050;
+      defaultForProjects = true;
+      certFile = "${authDir}/auth.crt";
+      keyFile = "${authDir}/auth.key";
+    };
+
+    # The module derives external_url from host/https/port, which would yield plain
+    # http URLs behind the tunnel. Clients must see https, so the public URLs are set
+    # explicitly while nginx keeps listening on unencrypted 8080.
+    extraConfig = {
+      external_url = "https://${gitlabDomain}";
+      registry_external_url = "https://${registryDomain}";
+      nginx = {
+        listen_https = false;
+        listen_port = 8080;
+      };
+      gitlab_rails = {
+        time_zone = "UTC";
+      };
+    };
+
+    extraDatabaseConfig = {
+      shared_buffers = "512MB";
+    };
+  };
+
+  # GitLab and its registry share a self-signed certificate for the internal token-auth
+  # handshake. Generated at activation rather than committed or stored in sops: it never
+  # leaves the host and both ends read it from the same directory.
+  systemd.services.gitlab-registry-auth-cert = {
+    description = "Generate the interval GitLab registry token-auth certificate";
+    wantedBy = [ "gitlab.service" ];
+    before = [ "gitlab.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      ${pkgs.coreutils}/bin/install -d -m 0700 -o git -g git ${authDir}
+      if [ ! -s ${authDir}/auth.crt ]; then 
+        ${pkgs.openssl}/bin/openssl req -newKey rsa:2048 -nodes \
+          -keyout ${authDir}/auth.key -x509 -days 3650 \
+          -subj "/CN=gitlab-registry" -out ${authDir}/auth.crt 
+        ${pkgs.coreutils}/bin/chown git:git ${authDir}/auth.crt ${authDir}/auth.key 
+        ${pkgs.coreutils}/bin/chmod 0600 ${authDir}/auth.key 
+      fi 
+    '';
+  };
+}

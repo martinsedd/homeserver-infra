@@ -18,7 +18,7 @@ in
         "gitlab/db-password"
         "gitlab/root-password"
         "gitlab/secret"
-        "gitlab/otlp"
+        "gitlab/otp"
         "gitlab/db"
         "gitlab/jws"
         "gitlab/active-record-primary-key"
@@ -53,7 +53,7 @@ in
       activeRecordSaltFile = config.sops.secrets."gitlab/active-record-salt".path;
     };
 
-    # Sized for a 24 GB host that also runs LGTM, k3s and Ollama
+    # Sized for a 24 GB host that also runs LGTM, k3s and Ollama.
     puma = {
       workers = 2;
       threadsMin = 4;
@@ -95,7 +95,7 @@ in
   # handshake. Generated at activation rather than committed or stored in sops: it never
   # leaves the host and both ends read it from the same directory.
   systemd.services.gitlab-registry-auth-cert = {
-    description = "Generate the interval GitLab registry token-auth certificate";
+    description = "Generate the internal GitLab registry token-auth certificate";
     wantedBy = [ "gitlab.service" ];
     before = [ "gitlab.service" ];
     serviceConfig = {
@@ -104,13 +104,13 @@ in
     };
     script = ''
       ${pkgs.coreutils}/bin/install -d -m 0700 -o git -g git ${authDir}
-      if [ ! -s ${authDir}/auth.crt ]; then 
-        ${pkgs.openssl}/bin/openssl req -newKey rsa:2048 -nodes \
+      if [ ! -s ${authDir}/auth.crt ]; then
+        ${pkgs.openssl}/bin/openssl req -newkey rsa:2048 -nodes \
           -keyout ${authDir}/auth.key -x509 -days 3650 \
-          -subj "/CN=gitlab-registry" -out ${authDir}/auth.crt 
-        ${pkgs.coreutils}/bin/chown git:git ${authDir}/auth.crt ${authDir}/auth.key 
-        ${pkgs.coreutils}/bin/chmod 0600 ${authDir}/auth.key 
-      fi 
+          -subj "/CN=gitlab-registry" -out ${authDir}/auth.crt
+        ${pkgs.coreutils}/bin/chown git:git ${authDir}/auth.crt ${authDir}/auth.key
+        ${pkgs.coreutils}/bin/chmod 0600 ${authDir}/auth.key
+      fi
     '';
   };
 }

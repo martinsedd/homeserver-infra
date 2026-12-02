@@ -91,6 +91,10 @@ in
     };
   };
 
+  # base.nix only opens 22. cloudflared runs in k3s and reaches the host over the LAN
+  # address, so both ports must be accepted locally as well as from the workstation.
+  networking.firewall.allowedTCPPorts = [ 8080 5050 ];
+
   # The registry binds this address (services.gitlab.registry.host is not the listener);
   # 127.0.0.1 would be unreachable from cloudflared in k3s.
   services.dockerRegistry.listenAddress = "0.0.0.0";

@@ -26,8 +26,8 @@ in
         "gitlab/active-record-salt"
       ]
       (_: {
-        owner = "git";
-        group = "git";
+        owner = "gitlab";
+        group = "gitlab";
         mode = "0400";
       });
 

@@ -68,6 +68,8 @@ in
       externalAddress = registryDomain;
       externalPort = 443;
       port = 5050;
+      # Loopback-only by default, which the tunnel cannot reach from k3s.
+      host = "0.0.0.0";
       defaultForProjects = true;
       certFile = "${authDir}/auth.crt";
       keyFile = "${authDir}/auth.key";
@@ -90,6 +92,30 @@ in
 
     extraDatabaseConfig = {
       shared_buffers = "512MB";
+    };
+  };
+
+  # The module front-ends nothing itself: workhorse listens on a unix socket and expects
+  # an external web server. nginx terminates TCP 8080, which the Cloudflare tunnel targets.
+  services.nginx = {
+    enable = true;
+    recommendedProxySettings = true;
+    recommendedOptimisation = true;
+    recommendedTlsSettings = false;
+
+    virtualHosts.${gitlabDomain} = {
+      listen = [
+        {
+          addr = "0.0.0.0";
+          port = 8080;
+        }
+      ];
+      # GitLab accepts uploads of arbitrary size; the app enforces its own cap matrix.
+      extraConfig = ''
+        client_max_body_size 0;
+        proxy_read_timeout 3600;
+      '';
+      locations."/".proxyPass = "http://unix:/run/gitlab/gitlab-workhorse.socket:";
     };
   };
 

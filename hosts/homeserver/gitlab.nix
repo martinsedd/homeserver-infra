@@ -36,7 +36,9 @@ in
   services.gitlab = {
     enable = true;
     host = gitlabDomain;
-    port = 8080;
+    # The public port, used to build absolute URLs. 443 keeps them port-free;
+    # nginx still listens on 8080 locally.
+    port = 443;
     # TLS terminates at Cloudflare; the origin speaks HTTP on 8080. This flag only
     # affects generated URLs, and it must be true or the registry token-auth realm is
     # advertised as http:// and clients cannot reach it through the tunnel.

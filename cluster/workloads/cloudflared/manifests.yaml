@@ -19,6 +19,8 @@ data:
         service: http://192.168.2.101:8080
       - hostname: registry.thegalilai.com
         service: http://192.168.2.101:5050
+      - hostname: git-ssh.thegalilai.com
+        service: ssh://192.168.2.101:22
       - hostname: git-ssh.lampilabs.com
         service: ssh://forgejo-ssh.forgejo.svc.cluster.local:2222
       - hostname: "*.lampilabs.com"

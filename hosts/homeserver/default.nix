@@ -10,6 +10,7 @@
     ./ollama.nix
     ./vm.nix
     ./gitlab.nix
+    ./gitlab-runner.nix
   ];
 
   nixpkgs.config.allowUnfree = true;

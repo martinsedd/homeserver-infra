@@ -103,14 +103,16 @@ in
       RemainAfterExit = true;
     };
     script = ''
-      ${pkgs.coreutils}/bin/install -d -m 0700 -o git -g git ${authDir}
+      ${pkgs.coreutils}/bin/install -d -m 0755 ${authDir}
       if [ ! -s ${authDir}/auth.crt ]; then
         ${pkgs.openssl}/bin/openssl req -newkey rsa:2048 -nodes \
           -keyout ${authDir}/auth.key -x509 -days 3650 \
           -subj "/CN=gitlab-registry" -out ${authDir}/auth.crt
-        ${pkgs.coreutils}/bin/chown git:git ${authDir}/auth.crt ${authDir}/auth.key
-        ${pkgs.coreutils}/bin/chmod 0600 ${authDir}/auth.key
       fi
+      # Owned by root and readable by the Rails app and the registry, which run as
+      # different users. The pair is self-signed, generated locally, and never leaves
+      # the host; it only signs token-auth requests between them.
+      ${pkgs.coreutils}/bin/chmod 0644 ${authDir}/auth.crt ${authDir}/auth.key
     '';
   };
 }

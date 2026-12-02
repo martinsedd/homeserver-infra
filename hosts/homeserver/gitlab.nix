@@ -7,7 +7,9 @@
 let
   gitlabDomain = "gitlab.thegalilai.com";
   registryDomain = "registry.thegalilai.com";
-  authDir = "${config.services.gitlab.statePath}/registry-auth";
+  # Outside statePath on purpose: /var/gitlab/state is 0750 gitlab:gitlab, so the
+  # docker-registry user cannot traverse into it even with readable files.
+  authDir = "/var/lib/gitlab-registry-auth";
 in
 {
   # Sealed with sops (defaultSopsFile in default.nix). Values still need to be added to

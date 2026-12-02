@@ -1,10 +1,15 @@
 { config, ... }:
 {
   # Runner authentication token, created in GitLab under Settings -> CI/CD -> Runners.
+  #
+  # The runner service uses systemd's DynamicUser, so there is no static gitlab-runner
+  # account to own this file. It must be readable by whatever transient UID systemd
+  # allocates, which means world-readable on a single-tenant host. The token registers
+  # one runner against one private project.
   sops.secrets."gitlab-runner/token" = {
-    owner = "gitlab-runner";
-    group = "gitlab-runner";
-    mode = "0400";
+    owner = "root";
+    group = "root";
+    mode = "0444";
   };
 
   # The docker executor needs a daemon on the host; k3s runs its own containerd.
